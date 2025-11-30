@@ -14,7 +14,7 @@ config_service = ConfigService()
 
 # Initialize Cisco worker
 # Get serial port from database, fallback to environment variable or default
-serial_port = config_service.get_serial_port(os.getenv('CISCO_SERIAL_PORT', 'COM3'))
+serial_port = config_service.get_serial_port(os.getenv('CISCO_SERIAL_PORT', 'COM4'))
 cisco_worker = CiscoWorker(serial_port=serial_port)
 
 # Error messages
