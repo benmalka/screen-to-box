@@ -230,6 +230,157 @@ Response (200):
 
 Note: You can update `box_number` and/or `port_number`. At least one field must be provided. The `box_id` and `user_id` cannot be updated through this endpoint.
 
+## Cisco Worker
+
+The server includes a Cisco Worker module for managing Cisco 9300 switches. The worker supports three connection methods: Serial, SSH, and NETCONF. All implementations share the same API, allowing you to switch methods without changing your code.
+
+### Connection Methods
+
+#### 1. Serial Connection
+```python
+from services.cisco_worker.cisco_worker import create_cisco_worker
+
+# Create worker with serial connection
+worker = create_cisco_worker(
+    method="serial",
+    serial_port="COM3",  # or "/dev/ttyUSB0" on Linux
+    baudrate=9600,
+    timeout=2.0
+)
+
+# Connect and use
+if worker.connect():
+    worker.assign_port_to_vlan("Gi1/0/35", "100")
+    status = worker.get_port_status("Gi1/0/35")
+    worker.disconnect()
+```
+
+#### 2. SSH Connection
+```python
+from services.cisco_worker.cisco_worker import create_cisco_worker
+
+# Create worker with SSH connection
+worker = create_cisco_worker(
+    method="ssh",
+    host="192.168.1.100",
+    username="admin",
+    password="password",
+    enable_password="enable_pass",  # Optional, defaults to password
+    port=22,
+    device_type="cisco_ios"  # Optional, defaults to 'cisco_ios'
+)
+
+# Connect and use
+if worker.connect():
+    worker.assign_port_to_vlan("Gi1/0/35", "100")
+    status = worker.get_port_status("Gi1/0/35")
+    worker.disconnect()
+```
+
+#### 3. NETCONF Connection
+```python
+from services.cisco_worker.cisco_worker import create_cisco_worker
+
+# Create worker with NETCONF connection
+worker = create_cisco_worker(
+    method="netconf",
+    host="192.168.1.100",
+    username="admin",
+    password="password",
+    port=830,  # NETCONF default port
+    device_params={'name': 'csr'}  # Optional device parameters
+)
+
+# Connect and use
+if worker.connect():
+    worker.assign_port_to_vlan("Gi1/0/35", "100")
+    status = worker.get_port_status("Gi1/0/35")
+    worker.disconnect()
+```
+
+### Common API Methods
+
+All three implementations provide the same interface:
+
+```python
+# Connection management
+worker.connect() -> bool
+worker.disconnect()
+
+# VLAN operations
+worker.vlan_exists(vlan_id: str) -> bool
+worker.create_vlan(vlan_id: str, vlan_name: Optional[str] = None) -> bool
+
+# Port operations
+worker.assign_port_to_vlan(port: str, vlan_id: str) -> bool
+worker.get_port_vlan(port: str) -> Optional[str]
+worker.get_port_status(port: str) -> Dict[str, str]
+worker.get_all_ports_status() -> List[Dict[str, str]]
+
+# Database synchronization
+worker.sync_with_db() -> bool
+
+# Switch information
+worker.get_switch_info() -> Dict
+```
+
+### Example: Complete Workflow
+
+```python
+from services.cisco_worker.cisco_worker import create_cisco_worker
+
+# Initialize worker (choose method: "serial", "ssh", or "netconf")
+worker = create_cisco_worker(
+    method="ssh",
+    host="192.168.1.100",
+    username="admin",
+    password="password"
+)
+
+# Connect to switch
+if not worker.connect():
+    print("Failed to connect to switch")
+    exit(1)
+
+# Create a VLAN if it doesn't exist
+if not worker.create_vlan("100", "Production"):
+    print("Failed to create VLAN")
+    worker.disconnect()
+    exit(1)
+
+# Assign port to VLAN
+if worker.assign_port_to_vlan("Gi1/0/35", "100"):
+    print("Port assigned successfully")
+    
+    # Get port status
+    status = worker.get_port_status("Gi1/0/35")
+    print(f"Port {status['port']} is {status['status']} on VLAN {status['vlan']}")
+else:
+    print("Failed to assign port")
+
+# Sync switch configuration with database
+worker.sync_with_db()
+
+# Get comprehensive switch information
+switch_info = worker.get_switch_info()
+print(f"Connected: {switch_info['connected']}")
+print(f"Ports: {len(switch_info['ports'])}")
+print(f"VLANs: {len(switch_info['vlans'])}")
+
+# Disconnect
+worker.disconnect()
+```
+
+### Dependencies
+
+The Cisco Worker requires additional dependencies based on the connection method:
+
+- **Serial**: `pyserial` (included in requirements.txt)
+- **SSH**: `netmiko` (included in requirements.txt)
+- **NETCONF**: `ncclient` (included in requirements.txt)
+
+All dependencies are already listed in `requirements.txt`.
+
 ## Error Responses
 
 All endpoints return appropriate HTTP status codes:
